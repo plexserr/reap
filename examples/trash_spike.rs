@@ -57,7 +57,9 @@ mod bin {
 )))]
 mod bin {
     pub const SUPPORTED: bool = false;
-    pub type Item = ();
+    /// Placeholder so the shared code type-checks where `os_limited` is missing.
+    #[allow(dead_code)]
+    pub struct Item;
     pub fn list() -> Result<Vec<Item>, String> {
         Err("trash::os_limited is not available on this platform".into())
     }

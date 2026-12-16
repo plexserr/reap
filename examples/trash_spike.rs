@@ -19,7 +19,12 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 #[cfg(any(
     target_os = "windows",
-    all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))
+    all(
+        unix,
+        not(target_os = "macos"),
+        not(target_os = "ios"),
+        not(target_os = "android")
+    )
 ))]
 mod bin {
     pub const SUPPORTED: bool = true;
@@ -43,7 +48,12 @@ mod bin {
 
 #[cfg(not(any(
     target_os = "windows",
-    all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))
+    all(
+        unix,
+        not(target_os = "macos"),
+        not(target_os = "ios"),
+        not(target_os = "android")
+    )
 )))]
 mod bin {
     pub const SUPPORTED: bool = false;
@@ -66,7 +76,10 @@ mod bin {
 }
 
 fn now_secs() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64
 }
 
 fn make_dir(dir: &Path, files: usize, bytes_each: usize) {
@@ -91,16 +104,34 @@ fn section(title: &str) {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let arg = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
-    let base = arg("--dir").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let arg = |flag: &str| {
+        args.iter()
+            .position(|a| a == flag)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+    };
+    let base = arg("--dir")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
     let big_mb: usize = arg("--big-mb").and_then(|v| v.parse().ok()).unwrap_or(0);
     let scratch = base.join(format!("reap-trash-spike-{}", std::process::id()));
     fs::create_dir_all(&scratch).expect("cannot create scratch dir");
 
     println!("reap trash spike");
-    println!("os            : {} / {}", std::env::consts::OS, std::env::consts::ARCH);
+    println!(
+        "os            : {} / {}",
+        std::env::consts::OS,
+        std::env::consts::ARCH
+    );
     println!("scratch dir   : {}", scratch.display());
-    println!("os_limited    : {}", if bin::SUPPORTED { "available" } else { "NOT available (list/restore untested)" });
+    println!(
+        "os_limited    : {}",
+        if bin::SUPPORTED {
+            "available"
+        } else {
+            "NOT available (list/restore untested)"
+        }
+    );
 
     let mut leftovers: Vec<bin::Item> = Vec::new();
 
@@ -119,7 +150,10 @@ fn main() {
                 println!("bin entries total       : {}", items.len());
                 println!("matched by path + time  : {}  (expect 1)", m.len());
                 if let Some(&i) = m.first() {
-                    println!("time_deleted (secs)     : {}  (batch start was {t0})", bin::deleted_at(&items[i]));
+                    println!(
+                        "time_deleted (secs)     : {}  (batch start was {t0})",
+                        bin::deleted_at(&items[i])
+                    );
                 }
                 let mut items = items;
                 let mut mine = Vec::new();
@@ -135,7 +169,9 @@ fn main() {
     // ---- 2. batch: one list() call vs one per item -------------------------
     section("2. batch of 50 deletes: cost of one list() vs per-item list()");
     let batch_start = now_secs();
-    let dirs: Vec<PathBuf> = (0..50).map(|i| scratch.join(format!("batch-{i}"))).collect();
+    let dirs: Vec<PathBuf> = (0..50)
+        .map(|i| scratch.join(format!("batch-{i}")))
+        .collect();
     for d in &dirs {
         make_dir(d, 2, 512);
     }
@@ -146,14 +182,24 @@ fn main() {
         let t = Instant::now();
         match bin::list() {
             Ok(items) => {
-                println!("ONE list() call: {:?} for a bin of {} entries", t.elapsed(), items.len());
-                let found = dirs.iter().filter(|d| !matches(&items, d, batch_start).is_empty()).count();
+                println!(
+                    "ONE list() call: {:?} for a bin of {} entries",
+                    t.elapsed(),
+                    items.len()
+                );
+                let found = dirs
+                    .iter()
+                    .filter(|d| !matches(&items, d, batch_start).is_empty())
+                    .count();
                 println!("batch items matched in a single pass: {found}/50  (expect 50)");
                 let t = Instant::now();
                 for _ in 0..5 {
                     let _ = bin::list();
                 }
-                println!("5 more list() calls: {:?}  (x10 would be the per-item cost for 50 items)", t.elapsed());
+                println!(
+                    "5 more list() calls: {:?}  (x10 would be the per-item cost for 50 items)",
+                    t.elapsed()
+                );
                 let mut items = items;
                 let mut idx: Vec<usize> = dirs
                     .iter()
@@ -260,7 +306,10 @@ fn main() {
     section("cleanup");
     if bin::SUPPORTED && !leftovers.is_empty() {
         let n = leftovers.len();
-        println!("purging {n} test item(s) from the bin: {:?}", bin::purge(leftovers));
+        println!(
+            "purging {n} test item(s) from the bin: {:?}",
+            bin::purge(leftovers)
+        );
     }
     let _ = fs::remove_dir_all(&scratch);
     println!("scratch dir removed: {}", !scratch.exists());
